@@ -16,11 +16,17 @@ export interface AppConfig {
    * first person with edit access to open the app can run it.
    */
   setupAdmins?: string[];
+  /** Address of FSI Projects (the Task Tracker), for the "Create task" button on a follow-up. */
+  taskTrackerUrl?: string;
   /** Run against built-in sample data with no Microsoft sign-in (for trying the app). */
   demo?: boolean;
 }
 
 export const BASE = import.meta.env.BASE_URL;
+
+let loaded: AppConfig | null = null;
+/** The FSI Projects address from config.json, or "" to use the default. */
+export const taskTrackerUrl = () => loaded?.taskTrackerUrl ?? "";
 
 export async function loadConfig(): Promise<AppConfig> {
   const demo = new URLSearchParams(window.location.search).has("demo");
@@ -28,6 +34,7 @@ export async function loadConfig(): Promise<AppConfig> {
   // counts as "no config".
   const res = await fetch(`${BASE}config.json`, { cache: "no-store" }).catch(() => null);
   const cfg = res?.ok ? ((await res.json().catch(() => null)) as AppConfig | null) : null;
+  loaded = cfg;
   if (demo || cfg?.demo) return { tenantId: "", clientId: "", folderUrl: "", ...cfg, demo: true };
   if (!cfg?.clientId || !cfg.tenantId || !cfg.folderUrl) {
     throw new Error("config.json is missing or incomplete. Copy config.example.json to public/config.json and fill it in.");

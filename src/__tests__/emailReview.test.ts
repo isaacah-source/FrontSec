@@ -125,3 +125,11 @@ describe("reviewing without an API key", () => {
     expect(() => readPastedAnswer('{"hello":"world"}')).toThrow(/not an email review answer/);
   });
 });
+
+describe("daily reviews left in the tracker folder", () => {
+  it("reads the dates from the file name", async () => {
+    const { reviewDates } = await import("../components/WaitingReviews");
+    expect(reviewDates("Email review 2026-12-20 to 2026-12-21.json")).toEqual({ from: "2026-12-20", to: "2026-12-21" });
+    expect(reviewDates("notes.json")).toEqual({ from: null, to: null });
+  });
+});

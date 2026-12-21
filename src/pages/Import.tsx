@@ -4,6 +4,7 @@ import { can, errorText, formatDate, useStore } from "../lib/store";
 import { Empty } from "../components/ui";
 import { planImport, type End, type ImportPlan, type SheetIn } from "../lib/importFile";
 import { EmailReview } from "../components/EmailReview";
+import { WaitingReviews } from "../components/WaitingReviews";
 import { contactTypes, type Contact } from "../../shared/constants";
 
 /**
@@ -136,6 +137,12 @@ export default function Import() {
     <div className="page">
       <div className="crumbs"><Link to="/contacts">← Contacts</Link></div>
       <header className="page-head"><h1>Import contacts and updates</h1></header>
+
+      <WaitingReviews disabled={!!progress} onFindings={(sheets, label, saved) => {
+        setError("");
+        showSheets(sheets, label);
+        setOnSaved(() => saved);
+      }} />
 
       <EmailReview disabled={!!progress} onFindings={(sheets, label, saved) => {
         setError("");
