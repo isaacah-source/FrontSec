@@ -214,6 +214,16 @@ The icons use the Frontier Security Institute mark. `icon-src/logo.svg` is a vec
 `public/icons`. To change the icon, edit or replace `logo.svg` (keep its 103 x 93 shape, or
 update `LOGO_W` and `LOGO_H` in the script) and run `node icon-src/make-icons.mjs`.
 
+## Turning a follow-up into a task
+
+Each contact page has **Create task in FSI Projects** under Next follow-up. It opens FSI
+Projects (the Task Tracker) in a new tab with a task already filled in: "Follow up with ...",
+the follow-up date as the due date, the contact's owner as the task owner, and a note with the
+latest touchpoint and a link back to the contact. FSI Projects asks which project the task
+belongs to, and saves it only when you press Save there. Set the `TASK_TRACKER_URL`
+repository variable if FSI Projects moves; it defaults to
+https://isaacah-source.github.io/Task-Tracking-Application-/.
+
 ## Reviewing email with Claude
 
 **Contacts → Import → Review my email with Claude.** Pick a start date (by default, where your
@@ -238,6 +248,14 @@ One-time setup: in the [Microsoft Entra admin center](https://entra.microsoft.co
 Graph → Delegated permissions**, tick **Mail.Read**, and click **Add permissions** (optionally
 **Grant admin consent** so no one sees a consent pop-up; otherwise each person approves it
 the first time, in a Microsoft pop-up).
+
+### Daily reviews on a schedule
+
+A scheduled Claude task also reviews the mail every day and leaves its answer in the tracker
+folder's **Email reviews** subfolder. They show up at the top of the **Import** page under
+**Daily email reviews waiting**: press **Review**, check the rows, and press **Save**; the file
+then moves to **Email reviews/Done**. Details and the task's instructions are in
+[docs/daily-email-review.md](docs/daily-email-review.md).
 
 **With a Claude API key instead** (optional, billed per use, roughly US$0.50 to $2 a week):
 choose **Use a Claude API key instead**, paste a key from

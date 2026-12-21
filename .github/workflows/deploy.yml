@@ -38,6 +38,7 @@ jobs:
           FOLDER: ${{ vars.TRACKER_FOLDER_URL }}
           BOOK: ${{ vars.TRACKER_WORKBOOK_NAME }}
           ADMINS: ${{ vars.TRACKER_SETUP_ADMINS }}
+          TASKS: ${{ vars.TASK_TRACKER_URL }}
         run: |
           node -e '
             const e = process.env;
@@ -47,6 +48,7 @@ jobs:
             }
             const cfg = { tenantId: e.TENANT.trim(), clientId: e.CLIENT.trim(), folderUrl: e.FOLDER.trim() };
             if (e.BOOK) cfg.workbookName = e.BOOK.trim();
+            if (e.TASKS) cfg.taskTrackerUrl = e.TASKS.trim();
             if (e.ADMINS) cfg.setupAdmins = e.ADMINS.split(",").map((s) => s.trim()).filter(Boolean);
             require("fs").writeFileSync("public/config.json", JSON.stringify(cfg, null, 2));
           '

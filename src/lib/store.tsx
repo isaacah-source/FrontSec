@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Repo, type Me, type Snapshot } from "./repo";
 import type { SheetIO } from "./sheets";
+import type { ReviewInbox } from "./graph";
 import type { Connection, Contact, DuplicateMark, FsiProject, Interaction, Role, User } from "../../shared/constants";
 import { findDuplicates, type DuplicatePair } from "./duplicates";
 
@@ -45,6 +46,8 @@ interface Store {
   signOut: () => void;
   /** Reads the signed-in person's mail; absent in demo mode. Only the email review calls it. */
   mailToken?: () => Promise<string>;
+  /** Daily email reviews waiting in the tracker folder; absent in demo mode. */
+  inbox?: ReviewInbox;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -63,13 +66,14 @@ const FULL_RELOAD_MS = 60_000;
  * asks OneDrive whether the file changed and reloads if so; it also reloads once a minute
  * regardless, because edits made through Excel's own sessions can lag the file version.
  */
-export function DataProvider({ io, identity, links, signOut, initial, mailToken, children }: {
+export function DataProvider({ io, identity, links, signOut, initial, mailToken, inbox, children }: {
   io: SheetIO;
   identity: Me;
   links: Links;
   signOut: () => void;
   initial: Snapshot;
   mailToken?: () => Promise<string>;
+  inbox?: ReviewInbox;
   children: ReactNode;
 }) {
   const repo = useMemo(() => new Repo(io, identity), [io, identity]);
@@ -140,8 +144,8 @@ export function DataProvider({ io, identity, links, signOut, initial, mailToken,
   const value = useMemo<Store>(() => ({
     me, users: snap.users, contacts: snap.contacts, interactions: snap.interactions, connections: snap.connections,
     duplicateMarks: snap.duplicateMarks ?? [], fsiProjects: snap.fsiProjects ?? [], duplicates,
-    initialized: snap.initialized, links, online, lastSync, repo, mutate, refresh, toasts, toast, signOut, mailToken,
-  }), [me, snap, duplicates, links, online, lastSync, repo, mutate, refresh, toasts, toast, signOut, mailToken]);
+    initialized: snap.initialized, links, online, lastSync, repo, mutate, refresh, toasts, toast, signOut, mailToken, inbox,
+  }), [me, snap, duplicates, links, online, lastSync, repo, mutate, refresh, toasts, toast, signOut, mailToken, inbox]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

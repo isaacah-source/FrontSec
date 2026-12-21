@@ -6,6 +6,8 @@ import { ContactPicker } from "../components/ContactPicker";
 import { ownerNames } from "./Contacts";
 import { CONNECTION_KINDS, INTERACTION_TYPES, STATUSES, contactTypes, parseExtras, splitIssues, type Contact, type FsiProject } from "../../shared/constants";
 import { orgKey } from "../lib/repo";
+import { BASE, taskTrackerUrl } from "../lib/config";
+import { followUpTaskUrl } from "../lib/taskLink";
 
 export default function ContactDetail() {
   const id = Number(useParams().id);
@@ -34,6 +36,12 @@ export default function ContactDetail() {
 
   if (!c || !related) return <div className="page"><div className="crumbs"><Link to="/contacts">← Contacts</Link></div><Empty>This contact is not in the workbook. Someone may have deleted it.</Empty></div>;
   const editable = canEditContact(me, c);
+  const latest = related.log[0];
+  const taskUrl = followUpTaskUrl(taskTrackerUrl(), c, {
+    ownerEmail: users.find((u) => u.active && c.owner && u.name.toLowerCase() === c.owner.toLowerCase())?.email ?? me.email,
+    contactUrl: new URL(`${BASE}contacts/${c.id}`, window.location.origin).href,
+    note: latest ? `Last contact ${formatDate(latest.date)}${latest.type ? ` (${latest.type})` : ""}: ${latest.summary ?? ""}`.trim() : undefined,
+  });
 
   // One-field changes (owner, status, follow-up) are applied to the latest row without a
   // version check: they cannot undo someone else's edit to a different field.
@@ -135,6 +143,11 @@ export default function ContactDetail() {
                   {c.nextFollowUp && <button className="chip" onClick={() => quickSet({ nextFollowUp: null })}>Clear</button>}
                 </span>
               )}
+              <div className="small">
+                <a href={taskUrl} target="_blank" rel="noreferrer" title="Opens FSI Projects with a new task filled in. You choose the project there.">
+                  Create task in FSI Projects
+                </a>
+              </div>
             </dd>
             <dt>Last contact</dt><dd>{formatDate(c.lastContact) || <span className="muted">Never logged</span>}</dd>
             {c.referredByName && (<><dt>Referred by</dt><dd>{c.referredByName}{c.referredByRole ? ` (${c.referredByRole})` : ""}</dd></>)}

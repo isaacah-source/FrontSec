@@ -33,6 +33,26 @@ export interface WorkbookInfo {
   name: string;
   webUrl: string;
   folderWebUrl: string;
+  /** The folder that holds the workbook. */
+  folderId?: string;
+}
+
+/** Where the daily email review leaves its answers, inside the tracker's folder. */
+export const REVIEW_FOLDER = "Email reviews";
+export const REVIEW_DONE_FOLDER = "Done";
+
+export interface WaitingReview {
+  id: string;
+  name: string;
+  modified: string;
+}
+
+/** Daily email reviews waiting in the tracker folder for someone to check and save. */
+export interface ReviewInbox {
+  waitingReviews(): Promise<WaitingReview[]>;
+  readReview(id: string): Promise<string>;
+  /** Moves a review into the Done folder once its rows are saved. */
+  finishReview(id: string): Promise<void>;
 }
 
 /**
@@ -40,7 +60,7 @@ export interface WorkbookInfo {
  * the signed-in person. A persistent workbook session keeps calls fast; when it expires
  * (after a few idle minutes) the next call opens a new one.
  */
-export class GraphSheets implements SheetIO {
+export class GraphSheets implements SheetIO, ReviewInbox {
   private session: Promise<string | null> | null = null;
   info!: WorkbookInfo;
 
@@ -94,7 +114,7 @@ export class GraphSheets implements SheetIO {
 
   /** Finds the workbook from the folder's sharing link. */
   async open(folderUrl: string, workbookName?: string): Promise<WorkbookInfo> {
-    type Item = { id: string; name: string; webUrl: string; file?: unknown; folder?: unknown; parentReference: { driveId: string } };
+    type Item = { id: string; name: string; webUrl: string; file?: unknown; folder?: unknown; parentReference: { driveId: string; id?: string } };
     const shared = await this.call<Item>("GET", `/shares/${encodeShareUrl(folderUrl)}/driveItem`, undefined, {
       // Opening the link for the first time records access, as clicking it in Teams would.
       headers: { Prefer: "redeemSharingLink" },
@@ -114,8 +134,54 @@ export class GraphSheets implements SheetIO {
           : `The shared folder has ${books.length} workbooks; set "workbookName" in config.json to pick one.`);
       }
     }
-    this.info = { driveId, itemId: file.id, name: file.name, webUrl: file.webUrl, folderWebUrl: shared.webUrl };
+    this.info = { driveId, itemId: file.id, name: file.name, webUrl: file.webUrl, folderWebUrl: shared.webUrl, folderId: shared.file ? shared.parentReference.id : shared.id };
     return this.info;
+  }
+
+  private reviewPath(sub = "") {
+    const folder = [REVIEW_FOLDER, sub].filter(Boolean).map(encodeURIComponent).join("/");
+    return `/drives/${this.info.driveId}/items/${this.info.folderId}:/${folder}:`;
+  }
+
+  async waitingReviews(): Promise<WaitingReview[]> {
+    if (!this.info.folderId) return [];
+    try {
+      type Item = { id: string; name: string; file?: unknown; lastModifiedDateTime: string };
+      const list = await this.call<{ value: Item[] }>("GET", `${this.reviewPath()}/children?$top=200&$select=id,name,file,lastModifiedDateTime`);
+      return list.value
+        .filter((i) => i.file && /\.(json|txt)$/i.test(i.name))
+        .map((i) => ({ id: i.id, name: i.name, modified: i.lastModifiedDateTime }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    } catch (e) {
+      // No reviews folder yet: nothing is waiting.
+      if (e instanceof GraphError && e.status === 404) return [];
+      throw e;
+    }
+  }
+
+  async readReview(id: string): Promise<string> {
+    const item = await this.call<{ "@microsoft.graph.downloadUrl"?: string }>("GET", `/drives/${this.info.driveId}/items/${id}`);
+    const url = item["@microsoft.graph.downloadUrl"];
+    if (!url) throw new GraphError(404, "itemNotFound", "That email review file could not be opened.");
+    // The download link is pre-authorized; it must not carry the sign-in token.
+    const res = await fetch(url);
+    if (!res.ok) throw new GraphError(res.status, "", explain(res.status, "", "That email review file could not be downloaded."));
+    return res.text();
+  }
+
+  async finishReview(id: string): Promise<void> {
+    let done: { id: string };
+    try {
+      done = await this.call<{ id: string }>("GET", `${this.reviewPath(REVIEW_DONE_FOLDER)}?$select=id`);
+    } catch (e) {
+      if (!(e instanceof GraphError && e.status === 404)) throw e;
+      done = await this.call<{ id: string }>("POST", `${this.reviewPath()}/children`, {
+        name: REVIEW_DONE_FOLDER, folder: {}, "@microsoft.graph.conflictBehavior": "fail",
+      });
+    }
+    await this.call("PATCH", `/drives/${this.info.driveId}/items/${id}`, {
+      parentReference: { id: done.id }, "@microsoft.graph.conflictBehavior": "rename",
+    });
   }
 
   async read(sheet: string): Promise<Cell[][] | null> {

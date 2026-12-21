@@ -107,7 +107,8 @@ export default function App() {
     case "ready":
       return (
         <DataProvider io={boot.io} identity={boot.me} links={boot.links} signOut={signOut} initial={boot.initial}
-          mailToken={auth ? () => auth.mailToken() : undefined}>
+          mailToken={auth ? () => auth.mailToken() : undefined}
+          inbox={boot.io instanceof GraphSheets ? boot.io : undefined}>
           <Shell demo={!!cfg?.demo} />
         </DataProvider>
       );
